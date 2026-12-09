@@ -13,6 +13,7 @@ Passing an image path (or dragging a file onto the executable) loads it on start
 from __future__ import annotations
 
 import os
+import html
 import json
 import math
 import queue
@@ -318,30 +319,8 @@ def ansi_to_ps1_lines(ansi_text: str) -> list[str]:
     """Convert ANSI text to PowerShell ``Write-Host`` lines that keep the colours."""
     ps_lines = []
     for line in ansi_text.split("\n"):
-        parts = re.split(r"(\033\[[0-9;]*m)", line)
-        segments, fg, buf = [], None, ""
-
-        def flush():
-            nonlocal buf
-            if buf:
-                segments.append((buf, fg))
-                buf = ""
-
-        for part in parts:
-            m = re.match(r"\033\[(\d+(?:;\d+)*)m", part)
-            if m:
-                flush()
-                fg = _sgr_foreground(m.group(1).split(";"))
-            else:
-                buf += part
-        flush()
-
-        if not segments:
-            ps_lines.append('Write-Host ""')
-            continue
-
         calls = []
-        for text, color in segments:
+        for text, color in _ansi_line_runs(line):
             safe = text.replace('"', '`"').replace("$", "`$")
             args = [f'"{safe}"', "-NoNewline"]
             if color:
@@ -349,9 +328,88 @@ def ansi_to_ps1_lines(ansi_text: str) -> list[str]:
                     f'-ForegroundColor ([System.Drawing.ColorTranslator]::FromHtml("{color}"))'
                 )
             calls.append("Write-Host " + " ".join(args))
-        ps_lines.append("; ".join(calls))
+        ps_lines.append("; ".join(calls) if calls else 'Write-Host ""')
 
     return ps_lines
+
+
+def _ansi_line_runs(line: str) -> list[tuple[str, str | None]]:
+    """Split one line of ANSI text into ``(text, fg_hex)`` runs.
+
+    One run per stretch of same-coloured characters; ``fg_hex`` is the hex
+    colour of the run (``None`` until an SGR sequence sets one). Unknown
+    SGR parameters leave the current colour in place.
+    """
+    runs: list[tuple[str, str | None]] = []
+    fg: str | None = None
+    for part in re.split(r"(\033\[[0-9;]*m)", line):
+        m = re.match(r"\033\[(\d+(?:;\d+)*)m", part)
+        if m:
+            fg = _sgr_foreground(m.group(1).split(";")) or fg
+        elif part:
+            runs.append((part, fg))
+    return runs
+
+
+# ── HTML export ──────────────────────────────────────────────────────────
+
+
+_HTML_FONT = '"Cascadia Mono", Consolas, "DejaVu Sans Mono", "Courier New", monospace'
+
+_HTML_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>
+body {{ background: {bg}; color: {fg}; margin: 0; }}
+pre {{
+  margin: 2em;
+  padding: 1.5em 2em;
+  font-family: {font};
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre;
+}}
+</style>
+</head>
+<body>
+<pre>
+{art}
+</pre>
+</body>
+</html>
+"""
+
+
+def ansi_to_html(ansi_text: str) -> str:
+    """Convert rendered ANSI art into a standalone HTML page.
+
+    Every run of same-coloured characters becomes a ``<span>`` carrying its
+    colour; everything else is HTML-escaped so stray markup in the source
+    art cannot break the page. The art is wrapped in a ``<pre>`` block so
+    the browser preserves its line breaks and whitespace. The result is dark,
+    monospace, and works in any browser with no external assets.
+    """
+    parts = []
+    for line in ansi_text.split("\n"):
+        runs = []
+        for text, color in _ansi_line_runs(line):
+            escaped = html.escape(text)
+            runs.append(
+                f'<span style="color:{color}">{escaped}</span>' if color else escaped
+            )
+        parts.append("".join(runs))
+    body = "\n".join(parts)
+
+    return _HTML_PAGE.format(
+        title=html.escape(APP_NAME),
+        art=body,
+        font=_HTML_FONT,
+        bg=PREVIEW_BG,
+        fg=PREVIEW_TEXT,
+    )
 
 
 # ── settings snapshot handed to the worker thread ─────────────────────────
@@ -766,7 +824,9 @@ class AsciiGUI:
         menu.add_command(label="Text file  (.txt)", command=self._save_txt)
         menu.add_command(label="PowerShell script  (.ps1)", command=self._save_ps1)
         menu.add_command(label="CMD script  (.cmd)", command=self._save_cmd)
+        menu.add_command(label="Save .html", command=self._save_html)
         save["menu"] = menu
+        self._save_menu = menu
         save.pack(side=tk.LEFT, padx=(8, 0))
 
     def _build_statusbar(self):
@@ -1307,6 +1367,22 @@ class AsciiGUI:
                 for line in self.ansi_text.split("\n"):
                     safe = line.replace("%", "%%").replace("!", "^!")
                     fh.write(f"echo {safe}\n")
+        except OSError as exc:
+            messagebox.showerror(APP_NAME, f"Could not save the file.\n\n{exc}")
+            return
+        self._set_status(f"Saved {os.path.basename(path)}")
+
+    def _save_html(self):
+        if not self.ansi_text:
+            return
+        path = self._ask_save_path(
+            ".html", [("HTML page", "*.html *.htm"), ("All files", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(ansi_to_html(self.ansi_text))
         except OSError as exc:
             messagebox.showerror(APP_NAME, f"Could not save the file.\n\n{exc}")
             return
