@@ -375,7 +375,9 @@ pre {{
 </style>
 </head>
 <body>
+<pre>
 {art}
+</pre>
 </body>
 </html>
 """
@@ -386,8 +388,9 @@ def ansi_to_html(ansi_text: str) -> str:
 
     Every run of same-coloured characters becomes a ``<span>`` carrying its
     colour; everything else is HTML-escaped so stray markup in the source
-    art cannot break the page. The result is dark, monospace, and works in
-    any browser with no external assets.
+    art cannot break the page. The art is wrapped in a ``<pre>`` block so
+    the browser preserves its line breaks and whitespace. The result is dark,
+    monospace, and works in any browser with no external assets.
     """
     parts = []
     for line in ansi_text.split("\n"):

@@ -49,6 +49,16 @@ class AnsiToHtmlTests(unittest.TestCase):
         self.assertIn("</html>", doc)
         self.assertEqual(doc.count("<span"), 0)
 
+    def test_art_is_wrapped_in_a_pre_block_inside_body(self):
+        doc = app.ansi_to_html("A\nB")
+        body, pre_open, pre_close = doc.index("<body>"), doc.index("<pre>"), doc.index("</pre>")
+        self.assertLess(body, pre_open)
+        self.assertLess(pre_open, pre_close)
+        wrapped = doc[pre_open:pre_close]
+        self.assertIn("A", wrapped)
+        self.assertIn("B", wrapped)
+        self.assertEqual(wrapped.count("A"), 1)
+
 
 class HtmlSaveTests(unittest.TestCase):
     def setUp(self):
