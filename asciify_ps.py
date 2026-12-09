@@ -1369,6 +1369,22 @@ class AsciiGUI:
             return
         self._set_status(f"Saved {os.path.basename(path)}")
 
+    def _save_html(self):
+        if not self.ansi_text:
+            return
+        path = self._ask_save_path(
+            ".html", [("HTML page", "*.html *.htm"), ("All files", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(ansi_to_html(self.ansi_text))
+        except OSError as exc:
+            messagebox.showerror(APP_NAME, f"Could not save the file.\n\n{exc}")
+            return
+        self._set_status(f"Saved {os.path.basename(path)}")
+
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
