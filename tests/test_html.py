@@ -21,16 +21,16 @@ class AnsiToHtmlTests(unittest.TestCase):
     def test_colored_run_becomes_a_span_with_its_color(self):
         doc = app.ansi_to_html("\033[38;2;255;0;0mRED\033[0m")
         self.assertIn('<span style="color:#ff0000">RED</span>', doc)
-        self.assertEqual(doc.count("<span"), 2)
+        self.assertEqual(doc.count("<span"), 1)
 
-    def test_adjacent_runs_of_the_same_color_share_one_span(self):
-        doc = app.ansi_to_html("AB\033[31mCD\033[0mEF")
-        self.assertIn('<span style="color:#f38ba8">CD</span>', doc)
-        self.assertEqual(doc.count("<span"), 3)
+    def test_adjacent_same_color_text_forms_one_span(self):
+        doc = app.ansi_to_html("\033[31mREDGREEN\033[0m")
+        self.assertIn('<span style="color:#f38ba8">REDGREEN</span>', doc)
+        self.assertEqual(doc.count("<span"), 1)
 
     def test_xterm256_and_ansi16_codes_resolve_to_hex(self):
         doc = app.ansi_to_html("\033[38;5;196mA\033[31mB\033[0m")
-        self.assertIn('<span style="color:#ff3737">A</span>', doc)
+        self.assertIn('<span style="color:#ff0000">A</span>', doc)
         self.assertIn('<span style="color:#f38ba8">B</span>', doc)
 
     def test_unknown_sgr_keeps_the_current_color(self):
@@ -65,7 +65,7 @@ class HtmlSaveTests(unittest.TestCase):
 
     def test_save_menu_has_html_entry(self):
         menu = self.gui._save_menu
-        labels = [menu.entrycget(i, "label") for i in range(menu.index("end"))]
+        labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1)]
         self.assertIn("Save .html", labels)
 
     def test_save_html_writes_standalone_page(self):

@@ -39,7 +39,7 @@ install step beyond its Python packages.
 - **Charset presets** — `default`, `classic`, `extended`, `braille`, `unicode_blocks`.
 - **Colour and black & white** rendering, with optional **edge detection** and **inversion**.
 - **Four output formats**, including a portable palette format and a classic-ANSI mode for old terminals.
-- **Export** — copy to clipboard, or save as `.txt`, `.ps1` (PowerShell) or `.cmd`.
+- **Export** — copy to clipboard, or save as `.txt`, `.ps1` (PowerShell), `.cmd` or `.html` (standalone page).
 - **Preview zoom** — text size 6–22 pt, via the toolbar or `Ctrl` + mouse wheel.
 - Windows 2000 inspired classic UI: beveled controls, framed settings, and a dark ASCII canvas. High-DPI friendly, no console window.
 
